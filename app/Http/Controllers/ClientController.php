@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ClientSort;
 use App\Enums\InterestStatus;
 use App\Http\Requests\Client\StoreClientRequest;
 use App\Http\Requests\Client\UpdateClientRequest;
@@ -9,6 +10,7 @@ use App\Http\Resources\ClientResource;
 use App\Models\Client;
 use App\Models\Contact;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -17,18 +19,42 @@ class ClientController extends Controller
 {
     public function index(Request $request)
     {
+        $request->merge([
+            'exclude_cold' => $request->boolean('exclude_cold', true),
+        ]);
+
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:255'],
+            'status' => ['nullable', Rule::enum(InterestStatus::class)],
+            'sort' => ['nullable', Rule::enum(ClientSort::class)],
+            'exclude_cold' => ['sometimes', 'boolean'],
+        ]);
+
         $clients = Client::query()
             ->where('user_id', $request->user()->id)
             ->with('latestContact')
-            ->filters($request->only([
-                'search',
-                'status',
-                'sort'
-            ]))
+            ->filters($filters)
             ->withCount('contacts')
             ->paginate(10)
             ->withQueryString();
-    
+
+        return ClientResource::collection($clients);
+    }
+    public function coldIndex(Request $request): AnonymousResourceCollection
+    {
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:255'],
+            'sort' => ['nullable', Rule::enum(ClientSort::class)],
+        ]);
+
+        $clients = Client::query()
+            ->where('user_id', $request->user()->id)
+            ->coldClients()
+            ->with('latestContact')
+            ->filter($filters)
+            ->paginate(10)
+            ->withQueryString();
+
         return ClientResource::collection($clients);
     }
     public function show(Client $client)
@@ -37,11 +63,11 @@ class ClientController extends Controller
 
         $client->load([
             'contacts' => fn($query) =>
-                $query->latest('contact_date')
+            $query->latest('contact_date')
                 ->orderBy('contact_date')
                 ->orderBy('updated_at', 'desc')
         ]);
-        
+
         return new ClientResource($client);
     }
     public function store(StoreClientRequest $request)

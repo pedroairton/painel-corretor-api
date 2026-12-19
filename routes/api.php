@@ -21,6 +21,7 @@ Route::prefix('/v1')->group(function () {
         Route::delete('/user', [AuthController::class, 'destroy']);
         Route::get('/dashboard', [ClientController::class, 'dashboard']);
         Route::apiResource('/clients', ClientController::class);
+        Route::get('/clients/cold', [ClientController::class, 'coldIndex']);
         Route::patch('/clients/{client}', [ClientController::class, 'patchClient']);
         Route::post('/clients/{client}/contacts', [ContactController::class, 'store']);
         Route::put('/contacts/{contact}', [ContactController::class, 'update']);

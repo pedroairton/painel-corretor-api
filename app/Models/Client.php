@@ -5,7 +5,7 @@ namespace App\Models;
 use App\Enums\ClientSort;
 use App\Enums\InterestStatus;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Eloquent\Builder;
 
 class Client extends Model
 {
@@ -96,6 +96,11 @@ class Client extends Model
 
     public function scopeFilters($query, array $filters)
     {
+
+        if ($filters['exclude_cold'] ?? false) {
+            $query->withoutColdClients();
+        }
+        
         if (!empty($filters['search'])) {
             $query->where(function ($query) use ($filters) {
                 $query->where('name', 'like', '%' . $filters['search'] . '%')
@@ -132,5 +137,22 @@ class Client extends Model
         };
 
         return $query;
+    }
+
+    public function scopeWithoutColdClients(Builder $query): Builder
+    {
+        return $query->where(
+            'interest_status',
+            '!=',
+            InterestStatus::NO_INTEREST->value
+        );
+    }
+
+    public function scopeColdClients(Builder $query): Builder
+    {
+        return $query->where(
+            'interest_status',
+            InterestStatus::NO_INTEREST->value
+        );
     }
 }
